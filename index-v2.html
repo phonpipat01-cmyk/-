@@ -1,0 +1,2239 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบเช่าจองรถจักรยานยนต์และหมวกกันน็อคอัจฉริยะ (ME Project)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Prompt', sans-serif; }
+    .fade-in { animation: fadeIn 0.25s ease-in-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          ME
+        </div>
+        <div>
+          <h1 id="shop-brand-title" class="font-bold text-slate-900 text-sm sm:text-base leading-tight">ระบบเช่าจองรถ & หมวกกันน็อค</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">Single-Shop Real-time Self-Service & Fleet Analytics</p>
+        </div>
+      </div>
+
+      <!-- Portal Switcher -->
+      <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button id="btn-mode-customer" onclick="switchPortal('customer')"
+          class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-blue-600 text-white shadow-sm">
+          ฝั่งลูกค้า (เช่าจอง)
+        </button>
+        <button id="btn-mode-owner" onclick="requestOwnerPortal()"
+          class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+          <span>ฝั่งเจ้าของร้าน</span>
+          <span id="owner-lock-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">ยังไม่ได้ตั้งค่าบัญชี</span>
+          <span id="pending-badge" class="hidden bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ==================== CUSTOMER PORTAL ==================== -->
+    <section id="portal-customer" class="fade-in space-y-6">
+      
+      <!-- Hero / Intro Banner -->
+      <div class="bg-gradient-to-r from-blue-600 to-teal-600 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <span class="inline-block bg-white/20 text-white text-xs font-medium px-2.5 py-1 rounded-full mb-2">
+            ไม่ต้องโทรถาม • เช็กสถานะเรียลไทม์ 24 ชม.
+          </span>
+          <h2 class="text-xl sm:text-2xl font-bold">เช่ารถจักรยานยนต์ & หมวกกันน็อคด้วยตนเอง</h2>
+          <p class="text-blue-100 text-sm mt-1">เลือกดูรถที่ว่าง สเปก ระดับน้ำมัน หรือจองเฉพาะหมวกกันน็อคแยกได้ทันที คำขอจะส่งตรงถึงเจ้าของร้าน</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="openTrackModal()" class="bg-white/15 hover:bg-white/25 text-white border border-white/30 px-4 py-2.5 rounded-xl text-sm font-medium transition">
+            ติดตามสถานะคำขอของฉัน
+          </button>
+        </div>
+      </div>
+
+      <!-- Customer Sub-Tabs -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div class="flex gap-2">
+          <button id="cust-tab-vehicles" onclick="switchCustomerTab('vehicles')"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 text-white shadow-sm transition">
+            รายการรถให้เช่า (<span id="count-avail-vehicles">0</span> ว่าง)
+          </button>
+          <button id="cust-tab-helmets" onclick="switchCustomerTab('helmets')"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition">
+            จองเฉพาะหมวกกันน็อคแยก
+          </button>
+        </div>
+        <div class="text-xs text-slate-500 flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> ว่างพร้อมเช่า
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block ml-2"></span> รออนุมัติ/ถูกเช่า
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block ml-2"></span> ซ่อมบำรุง/งดใช้
+        </div>
+      </div>
+
+      <!-- Customer Tab 1: Vehicles Grid -->
+      <div id="cust-view-vehicles" class="space-y-4">
+        <div id="customer-vehicle-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Customer Tab 2: Standalone Helmet Rental -->
+      <div id="cust-view-helmets" class="hidden space-y-5">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-slate-900">เลือกไซส์หมวกกันน็อคที่ต้องการ</h3>
+            <p class="text-xs text-slate-500">สามารถจองเฉพาะหมวกกันน็อคแยกได้โดยไม่จำเป็นต้องเช่ารถ</p>
+          </div>
+          <!-- Quick Size Filter Bar -->
+          <div class="flex flex-wrap gap-1.5" id="helmet-size-bar">
+            <button onclick="filterHelmetSize('ALL')" data-size="ALL" class="size-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white">ทั้งหมด</button>
+            <button onclick="filterHelmetSize('S')" data-size="S" class="size-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">ไซส์ S</button>
+            <button onclick="filterHelmetSize('M')" data-size="M" class="size-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">ไซส์ M</button>
+            <button onclick="filterHelmetSize('L')" data-size="L" class="size-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">ไซส์ L</button>
+            <button onclick="filterHelmetSize('XL')" data-size="XL" class="size-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">ไซส์ XL</button>
+          </div>
+        </div>
+
+        <div id="customer-helmet-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== OWNER PORTAL ==================== -->
+    <section id="portal-owner" class="hidden fade-in space-y-6">
+      
+      <!-- Owner Header Banner -->
+      <div class="bg-slate-900 text-white rounded-2xl p-6 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-medium px-2.5 py-0.5 rounded-full">
+              SHA-256 Authenticated • Single Owner
+            </span>
+            <span id="owner-display-info" class="text-xs text-slate-300">ผู้ดูแลระบบ: -</span>
+          </div>
+          <h2 id="owner-dashboard-heading" class="text-xl sm:text-2xl font-bold">แผงควบคุมเจ้าของร้าน (Owner Dashboard)</h2>
+          <p class="text-slate-300 text-sm mt-1">อนุมัติคำขอจอง จัดการสต็อกรถ/หมวก เปรียบเทียบสถิติการเช่า และซิงก์ข้อมูลลง Google Sheets</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="lockOwnerPortal()" class="bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-200 px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition">
+            ออกจากระบบ / ล็อกหน้าจอ
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">คำขอรออนุมัติ</p>
+          <p id="kpi-pending" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">รถพร้อมใช้งาน / ทั้งหมด</p>
+          <p id="kpi-vehicles" class="text-2xl font-bold text-blue-600 mt-1">0 / 0</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">หมวกกันน็อคคงเหลือ</p>
+          <p id="kpi-helmets" class="text-2xl font-bold text-teal-600 mt-1">0 ใบ</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">รายได้สะสมทั้งหมด</p>
+          <p id="kpi-revenue" class="text-2xl font-bold text-emerald-600 mt-1">฿0</p>
+        </div>
+      </div>
+
+      <!-- Owner Navigation Tabs -->
+      <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        <button onclick="switchOwnerTab('requests')" id="own-tab-requests" class="own-tab px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-sm">
+          1. คำขอจอง & การคืนรถ
+        </button>
+        <button onclick="switchOwnerTab('analytics')" id="own-tab-analytics" class="own-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
+          2. เปรียบเทียบยอดเช่ารถ (มาก-น้อย)
+        </button>
+        <button onclick="switchOwnerTab('fleet')" id="own-tab-fleet" class="own-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
+          3. จัดการรถ & หมวกกันน็อค
+        </button>
+        <button onclick="switchOwnerTab('maintenance')" id="own-tab-maintenance" class="own-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
+          4. วิศวกรรมซ่อมบำรุง
+        </button>
+        <button onclick="switchOwnerTab('crm')" id="own-tab-crm" class="own-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
+          5. ประวัติลูกค้า & Blacklist
+        </button>
+        <button onclick="switchOwnerTab('sheets')" id="own-tab-sheets" class="own-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
+          6. Google Sheets & ความปลอดภัยบัญชี
+        </button>
+      </div>
+
+      <!-- OWNER TAB 1: BOOKING REQUESTS -->
+      <div id="own-view-requests" class="space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+            <h3 class="font-bold text-slate-900">รายการคำขอจองรถและหมวกกันน็อค</h3>
+            <span class="text-xs text-slate-500">อนุมัติ / ปฏิเสธ (คืนสต็อกอัตโนมัติ) / รับคืนรถ</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3">รหัส / วันที่</th>
+                  <th class="px-4 py-3">ข้อมูลผู้เช่า</th>
+                  <th class="px-4 py-3">รายการที่เช่า</th>
+                  <th class="px-4 py-3">ยอดรวม</th>
+                  <th class="px-4 py-3">สถานะ</th>
+                  <th class="px-4 py-3 text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="owner-bookings-table" class="divide-y divide-slate-100">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- OWNER TAB 2: RENTAL ANALYTICS (MOST VS LEAST RENTED) -->
+      <div id="own-view-analytics" class="hidden space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5">
+            <span class="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">รถที่ถูกเช่ามากที่สุด (Top Rented)</span>
+            <h4 id="top-rented-name" class="text-xl font-bold text-slate-900 mt-2">-</h4>
+            <p id="top-rented-stat" class="text-sm text-emerald-800 mt-1">-</p>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-5">
+            <span class="text-xs font-semibold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-full">รถที่ถูกเช่าน้อยที่สุด (Least Rented)</span>
+            <h4 id="least-rented-name" class="text-xl font-bold text-slate-900 mt-2">-</h4>
+            <p id="least-rented-stat" class="text-sm text-amber-800 mt-1">-</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-3">กราฟเปรียบเทียบจำนวนครั้งที่รถแต่ละคันถูกเช่า</h3>
+            <div class="h-72">
+              <canvas id="rentalComparisonChart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200">
+              <h3 class="font-bold text-slate-900">ตารางจัดอันดับความนิยมของรถแต่ละคัน</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">อันดับ</th>
+                    <th class="px-4 py-3">รุ่นรถ / ทะเบียน</th>
+                    <th class="px-4 py-3 text-center">จำนวนครั้ง</th>
+                    <th class="px-4 py-3 text-right">สัดส่วน</th>
+                    <th class="px-4 py-3 text-right">รายได้สะสม</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-ranking-table" class="divide-y divide-slate-100">
+                  <!-- Rendered by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- OWNER TAB 3: FLEET & HELMET MANAGEMENT -->
+      <div id="own-view-fleet" class="hidden space-y-6">
+        
+        <!-- Add Vehicle & Add Helmet Forms -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Add Vehicle Form -->
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-3">เพิ่มรถจักรยานยนต์ใหม่เข้าระบบ</h3>
+            <form onsubmit="addNewVehicle(event)" class="space-y-3 text-sm">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">รุ่นรถ *</label>
+                  <input type="text" id="new-v-name" required placeholder="เช่น Honda Click 160" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">ป้ายทะเบียน *</label>
+                  <input type="text" id="new-v-plate" required placeholder="เช่น 1กข 9999 เชียงใหม่" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">ประเภทเกียร์</label>
+                  <select id="new-v-type" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                    <option value="ออโตเมติก (AT)">ออโตเมติก (AT)</option>
+                    <option value="เกียร์ธรรมดา (MT)">เกียร์ธรรมดา (MT)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">ราคา/วัน (บาท) *</label>
+                  <input type="number" id="new-v-price" required min="50" value="250" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">เลขไมล์ (กม.)</label>
+                  <input type="number" id="new-v-mileage" required min="0" value="1200" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">รายละเอียดสเปกรถ (เครื่องยนต์, ถังน้ำมัน, ลมยาง)</label>
+                <input type="text" id="new-v-specs" placeholder="เช่น 160cc หัวฉีด PGM-FI ถังน้ำมัน 5.5 ลิตร ลมยาง 29/33 PSI" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">ลิงก์รูปภาพรถ (URL)</label>
+                  <input type="url" id="new-v-img-url" placeholder="https://..." class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">หรืออัปโหลดรูปจากเครื่อง</label>
+                  <input type="file" id="new-v-img-file" accept="image/*" class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700">
+                </div>
+              </div>
+              <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-xl transition">
+                + เพิ่มรถเข้าสู่ระบบ
+              </button>
+            </form>
+          </div>
+
+          <!-- Add Helmet Form -->
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-3">เพิ่มหมวกกันน็อคใหม่เข้าระบบ</h3>
+            <form onsubmit="addNewHelmet(event)" class="space-y-3 text-sm">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อรุ่น / ประเภทหมวก *</label>
+                  <input type="text" id="new-h-name" required placeholder="เช่น หมวกเต็มใบ Index Dunk" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">ไซส์หมวก *</label>
+                  <select id="new-h-size" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                    <option value="S">ไซส์ S (55-56 cm)</option>
+                    <option value="M">ไซส์ M (57-58 cm)</option>
+                    <option value="L" selected>ไซส์ L (59-60 cm)</option>
+                    <option value="XL">ไซส์ XL (61-62 cm)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">ค่าเช่า/วัน (บาท) *</label>
+                  <input type="number" id="new-h-price" required min="10" value="40" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">จำนวนในสต็อก (ใบ) *</label>
+                  <input type="number" id="new-h-stock" required min="1" value="3" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">รายละเอียดหมวกกันน็อค</label>
+                <input type="text" id="new-h-desc" placeholder="เช่น ชิลด์หน้าใสกัน UV นวมถอดซักได้ มาตรฐาน มอก." class="w-full border border-slate-300 rounded-xl px-3 py-2">
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">ลิงก์รูปภาพหมวก (URL)</label>
+                  <input type="url" id="new-h-img-url" placeholder="https://..." class="w-full border border-slate-300 rounded-xl px-3 py-2">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">หรืออัปโหลดรูปจากเครื่อง</label>
+                  <input type="file" id="new-h-img-file" accept="image/*" class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-teal-50 file:text-teal-700">
+                </div>
+              </div>
+              <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 rounded-xl transition">
+                + เพิ่มหมวกกันน็อคเข้าสต็อก
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Manage Vehicles Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-slate-900">รายการรถทั้งหมดในร้าน</h3>
+              <p class="text-xs text-slate-500">สามารถเปลี่ยนสถานะเป็น "ไม่ได้ใช้งาน" หรือกดลบรถที่ไม่ได้ใช้งานออกจากระบบได้</p>
+            </div>
+            <button onclick="deleteAllInactiveVehicles()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-xl text-xs font-semibold transition">
+              ลบรถที่ "ไม่ได้ใช้งาน" ทั้งหมด
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3">รถ / ทะเบียน</th>
+                  <th class="px-4 py-3">ค่าเช่า/วัน</th>
+                  <th class="px-4 py-3">เลขไมล์ / น้ำมัน</th>
+                  <th class="px-4 py-3">สถานะการใช้งาน</th>
+                  <th class="px-4 py-3 text-right">ลบรายการ</th>
+                </tr>
+              </thead>
+              <tbody id="owner-vehicles-table" class="divide-y divide-slate-100">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Manage Helmets Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200">
+            <h3 class="font-bold text-slate-900">รายการสต็อกหมวกกันน็อคทั้งหมด</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3">รุ่นหมวกกันน็อค</th>
+                  <th class="px-4 py-3">ไซส์</th>
+                  <th class="px-4 py-3">ค่าเช่า/วัน</th>
+                  <th class="px-4 py-3 text-center">คงเหลือ (ปรับจำนวน)</th>
+                  <th class="px-4 py-3 text-right">ลบรายการ</th>
+                </tr>
+              </thead>
+              <tbody id="owner-helmets-table" class="divide-y divide-slate-100">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- OWNER TAB 4: PREDICTIVE MAINTENANCE -->
+      <div id="own-view-maintenance" class="hidden space-y-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="mb-4">
+            <h3 class="font-bold text-slate-900">ระบบซ่อมบำรุงเชิงพยากรณ์ (Predictive Maintenance - ทุก 3,000 กม.)</h3>
+            <p class="text-xs text-slate-500">หากรถวิ่งเกินรอบเปลี่ยนถ่ายน้ำมันเครื่อง 3,000 กม. ระบบจะระงับการจองฝั่งลูกค้าอัตโนมัติเพื่อความปลอดภัย</p>
+          </div>
+          <div id="maintenance-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- OWNER TAB 5: CRM & BLACKLIST -->
+      <div id="own-view-crm" class="hidden space-y-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-900">ฐานข้อมูลประวัติลูกค้า & ระบบ Blacklist</h3>
+              <p class="text-xs text-slate-500">เลขบัตรที่ติด Blacklist (เช่น 99999999) จะถูกบล็อกไม่ให้ส่งคำขอจองอัตโนมัติ</p>
+            </div>
+            <form onsubmit="addBlacklistManual(event)" class="flex gap-2">
+              <input type="text" id="bl-id-input" required placeholder="เลขบัตรประชาชน/ใบขับขี่" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs">
+              <input type="text" id="bl-reason-input" required placeholder="เหตุผลที่ติด Blacklist" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs">
+              <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold">
+                + เพิ่ม Blacklist
+              </button>
+            </form>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3">ชื่อลูกค้า</th>
+                  <th class="px-4 py-3">เลขบัตร / เบอร์โทร</th>
+                  <th class="px-4 py-3">จำนวนครั้งที่เช่า</th>
+                  <th class="px-4 py-3">สถานะ / หมายเหตุ</th>
+                  <th class="px-4 py-3 text-right">จัดการสิทธิ์</th>
+                </tr>
+              </thead>
+              <tbody id="crm-customers-table" class="divide-y divide-slate-100">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- OWNER TAB 6: GOOGLE SHEETS & ACCOUNT SECURITY -->
+      <div id="own-view-sheets" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          
+          <!-- Left Column: Account Security & Change Password -->
+          <div class="space-y-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-slate-900">ข้อมูลบัญชีเจ้าของร้าน (Single-Shop Owner)</h3>
+                  <p class="text-xs text-slate-500">ระบบล็อกบัญชีเจ้าของร้านเพียง 1 บัญชีหลัก เพื่อป้องกันบุคคลอื่นสมัครแทรก</p>
+                </div>
+                <span class="bg-emerald-100 text-emerald-700 text-xs font-bold px-2.5 py-1 rounded-full">SHA-256 Encrypted</span>
+              </div>
+
+              <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-1.5">
+                <div class="flex justify-between">
+                  <span class="text-slate-500">ชื่อร้าน:</span>
+                  <span id="sec-info-shop" class="font-bold text-slate-900">-</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-500">ชื่อผู้ใช้ (Username):</span>
+                  <span id="sec-info-user" class="font-bold text-indigo-700">-</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-500">รหัสกู้คืนฉุกเฉิน (Recovery Key):</span>
+                  <span id="sec-info-recovery" class="font-mono font-bold text-slate-800">-</span>
+                </div>
+              </div>
+
+              <!-- Change Username / Password Form -->
+              <form onsubmit="changeOwnerCredentials(event)" class="space-y-3 pt-2 border-t border-slate-100 text-sm">
+                <h4 class="font-bold text-slate-900 text-xs uppercase tracking-wider">เปลี่ยนรหัสผ่าน / ชื่อผู้ใช้เจ้าของร้าน</h4>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">รหัสผ่านเดิม *</label>
+                  <input type="password" id="chg-old-pass" required placeholder="กรอกรหัสผ่านปัจจุบันเพื่อยืนยัน" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อผู้ใช้ใหม่ (Username)</label>
+                    <input type="text" id="chg-new-user" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อร้านค้า</label>
+                    <input type="text" id="chg-new-shop" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร + ตัวเลข) *</label>
+                    <input type="password" id="chg-new-pass" required minlength="8" placeholder="เช่น Admin@2026" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">ยืนยันรหัสผ่านใหม่ *</label>
+                    <input type="password" id="chg-confirm-pass" required minlength="8" placeholder="พิมพ์รหัสผ่านใหม่อีกครั้ง" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                  </div>
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-xs transition">
+                  บันทึกการเปลี่ยนรหัสผ่านเจ้าของร้าน
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Right Column: Google Sheets Config & Apps Script -->
+          <div class="space-y-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <div>
+                <h3 class="font-bold text-slate-900">เชื่อมต่อฐานข้อมูล Google Sheets อย่างง่าย</h3>
+                <p class="text-xs text-slate-500 mt-1">นำลิงก์ Web App URL จาก Google Apps Script มาวางเพื่อส่งข้อมูลการจองขึ้น Google Sheets อัตโนมัติ</p>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Google Apps Script Web App URL</label>
+                <input type="url" id="gsheet-url-input" placeholder="https://script.google.com/macros/s/...../exec"
+                  class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+              </div>
+
+              <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span class="text-xs font-medium text-slate-700">ส่งข้อมูลไป Google Sheets อัตโนมัติทุกครั้งที่มีการจอง</span>
+                <input type="checkbox" id="gsheet-autosync-toggle" onchange="saveSheetConfig()" class="w-4 h-4 accent-blue-600">
+              </div>
+
+              <div class="flex flex-wrap gap-2">
+                <button onclick="saveSheetConfig()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold">
+                  บันทึกการตั้งค่า
+                </button>
+                <button onclick="syncAllToGoogleSheets()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold">
+                  ทดสอบส่งข้อมูลไป Sheets
+                </button>
+                <button onclick="exportBookingsCSV()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-xl text-xs font-semibold">
+                  ดาวน์โหลด CSV
+                </button>
+              </div>
+
+              <div id="gsheet-status-log" class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                สถานะ: พร้อมเชื่อมต่อ
+              </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 text-xs">โค้ด Google Apps Script (Extensions > Apps Script)</h3>
+                <button onclick="copyAppsScriptCode()" class="text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1 rounded-lg font-semibold">
+                  คัดลอกโค้ด
+                </button>
+              </div>
+              <pre id="apps-script-snippet" class="bg-slate-900 text-emerald-300 text-[11px] p-3 rounded-xl overflow-x-auto leading-relaxed">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["รหัสการจอง", "วันเวลา", "ชื่อลูกค้า", "เบอร์โทร", "เลขบัตร", "รายการเช่า", "จำนวนวัน", "ยอดรวม(บาท)", "สถานะ"]);
+  }
+  sheet.appendRow([
+    data.id, data.createdAt, data.customerName, data.phone,
+    data.idCard, data.itemSummary, data.days, data.totalPrice, data.status
+  ]);
+  return ContentService.createTextOutput(JSON.stringify({result: "success"}))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1A. First-Time Owner Account Setup Modal (Single-Shop One-Time Registration) -->
+  <div id="modal-owner-setup" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="border-b border-slate-100 pb-3">
+        <span class="bg-indigo-100 text-indigo-700 text-[11px] font-bold px-2.5 py-0.5 rounded-full">ตั้งค่าครั้งแรก • ร้านเดียว (Single Owner)</span>
+        <h3 class="font-bold text-lg text-slate-900 mt-1.5">สร้างบัญชีเจ้าของร้านหลัก</h3>
+        <p class="text-xs text-slate-500 mt-0.5">สร้างได้เพียง 1 บัญชีเท่านั้นสำหรับร้านนี้ หลังจากสร้างแล้วระบบจะปิดการสมัครใหม่ทันที</p>
+      </div>
+      <form onsubmit="createSingleOwnerAccount(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อร้านเช่ารถ *</label>
+          <input type="text" id="setup-shop-name" required placeholder="เช่น ร้านเช่ารถหน้า มช. (ME Rental)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อผู้ใช้สำหรับล็อกอิน (Username) *</label>
+          <input type="text" id="setup-username" required minlength="4" placeholder="เช่น admin_shop" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">รหัสผ่าน (อย่างน้อย 8 ตัวอักษร ผสมตัวอักษรและตัวเลข) *</label>
+          <input type="password" id="setup-password" required minlength="8" placeholder="เช่น Shop@2026" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">ยืนยันรหัสผ่านอีกครั้ง *</label>
+          <input type="password" id="setup-confirm" required minlength="8" placeholder="พิมพ์รหัสผ่านให้ตรงกัน" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-owner-setup')" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50">
+            ยกเลิก
+          </button>
+          <button type="submit" class="flex-2 w-2/3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm">
+            สร้างบัญชีเจ้าของร้าน & เข้าใช้งาน
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 1B. Secure Owner Login Modal (Username + Password + Brute-Force Protection + Recovery) -->
+  <div id="modal-owner-login" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="text-center">
+        <div class="w-12 h-12 rounded-2xl bg-slate-900 text-emerald-400 flex items-center justify-center mx-auto font-bold text-sm mb-2">
+          AUTH
+        </div>
+        <h3 class="font-bold text-lg text-slate-900">เข้าสู่ระบบเจ้าของร้าน</h3>
+        <p class="text-xs text-slate-500 mt-1">เฉพาะเจ้าของร้านที่ลงทะเบียนไว้เท่านั้น (เข้ารหัส SHA-256)</p>
+      </div>
+
+      <!-- Lockout Warning Banner -->
+      <div id="login-lockout-banner" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3 rounded-xl text-center font-medium">
+        ล็อกชั่วคราวเนื่องจากใส่รหัสผิดเกินกำหนด กรุณารอสักครู่
+      </div>
+
+      <!-- Standard Login Form -->
+      <form id="form-owner-login" onsubmit="verifyOwnerLogin(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อผู้ใช้ (Username)</label>
+          <input type="text" id="login-username" required placeholder="กรอก Username เจ้าของร้าน" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">รหัสผ่าน (Password)</label>
+          <div class="relative">
+            <input type="password" id="login-password" required placeholder="กรอกรหัสผ่าน" class="w-full border border-slate-300 rounded-xl px-3 py-2 pr-14 text-xs">
+            <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-500 hover:text-slate-800">
+              แสดง
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-submit-login" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-xs font-semibold shadow-sm transition">
+          เข้าสู่ระบบเจ้าของร้าน
+        </button>
+
+        <div class="flex items-center justify-between pt-1 text-[11px]">
+          <button type="button" onclick="toggleRecoveryView(true)" class="text-indigo-600 hover:underline font-medium">
+            ลืมรหัสผ่าน? (ใช้ Recovery Key)
+          </button>
+          <button type="button" onclick="closeModal('modal-owner-login')" class="text-slate-400 hover:text-slate-600">
+            ปิดหน้าต่าง
+          </button>
+        </div>
+      </form>
+
+      <!-- Recovery Key Reset Form (Hidden by default) -->
+      <form id="form-owner-recovery" onsubmit="resetPasswordWithRecovery(event)" class="hidden space-y-3 text-sm border-t border-slate-100 pt-3">
+        <p class="text-xs font-semibold text-slate-800">รีเซ็ตรหัสผ่านด้วย Recovery Key</p>
+        <div>
+          <label class="block text-xs text-slate-600 mb-1">รหัสกู้คืนฉุกเฉิน (Recovery Key)</label>
+          <input type="text" id="rec-key-input" required placeholder="เช่น ME-XXXX-XXXX" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono uppercase">
+        </div>
+        <div>
+          <label class="block text-xs text-slate-600 mb-1">ตั้งรหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร + ตัวเลข)</label>
+          <input type="password" id="rec-new-pass" required minlength="8" placeholder="รหัสผ่านใหม่" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="toggleRecoveryView(false)" class="flex-1 py-2 rounded-xl border border-slate-200 text-xs text-slate-600">
+            กลับไปล็อกอิน
+          </button>
+          <button type="submit" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+            ตั้งรหัสผ่านใหม่
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Vehicle Details Spec Modal -->
+  <div id="modal-vehicle-spec" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-xl">
+      <img id="spec-img" src="" alt="Vehicle" class="w-full h-52 object-cover bg-slate-100">
+      <div class="p-6 space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 id="spec-name" class="text-xl font-bold text-slate-900">-</h3>
+            <p id="spec-plate" class="text-xs text-slate-500">-</p>
+          </div>
+          <span id="spec-price" class="bg-blue-50 text-blue-700 font-bold px-3 py-1 rounded-xl text-sm">฿0/วัน</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl text-center text-xs">
+          <div>
+            <p class="text-slate-400">ระบบเกียร์</p>
+            <p id="spec-type" class="font-semibold text-slate-800 mt-0.5">-</p>
+          </div>
+          <div>
+            <p class="text-slate-400">ระดับน้ำมัน</p>
+            <p id="spec-fuel" class="font-semibold text-slate-800 mt-0.5">-</p>
+          </div>
+          <div>
+            <p class="text-slate-400">เลขไมล์สะสม</p>
+            <p id="spec-mileage" class="font-semibold text-slate-800 mt-0.5">-</p>
+          </div>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-slate-700 mb-1">รายละเอียดและข้อมูลทางวิศวกรรม:</p>
+          <p id="spec-desc" class="text-sm text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100">-</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal('modal-vehicle-spec')" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50">
+            ปิดหน้าต่าง
+          </button>
+          <button id="spec-book-btn" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">
+            จองรถคันนี้ทันที
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Booking Form Modal (Supports Vehicle+Helmet OR Standalone Helmet) -->
+  <div id="modal-booking" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4 my-8">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="booking-modal-title" class="text-lg font-bold text-slate-900">แบบฟอร์มส่งคำขอจอง</h3>
+          <p id="booking-modal-subtitle" class="text-xs text-slate-500">คำขอจะส่งตรงไปยังเจ้าของร้านโดยไม่ต้องโทรสอบถาม</p>
+        </div>
+        <button onclick="closeModal('modal-booking')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+      </div>
+
+      <form onsubmit="submitBooking(event)" class="space-y-3 text-sm">
+        <input type="hidden" id="book-mode">
+        <input type="hidden" id="book-item-id">
+
+        <!-- Selected Item Summary Box -->
+        <div class="bg-blue-50/70 border border-blue-100 p-3 rounded-xl flex items-center justify-between">
+          <div>
+            <p class="text-xs text-blue-600 font-medium">รายการหลักที่เลือก</p>
+            <p id="book-selected-label" class="font-bold text-slate-900">-</p>
+          </div>
+          <p id="book-base-rate" class="font-bold text-blue-700">฿0/วัน</p>
+        </div>
+
+        <!-- Add-on Helmet Option (Only shown when booking a vehicle) -->
+        <div id="addon-helmet-section" class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-700">เช่าหมวกกันน็อคเพิ่ม (ตัวเลือกเสริม)</label>
+            <span class="text-[11px] text-slate-500">เลือกได้ตามไซส์ที่ต้องการ</span>
+          </div>
+          <select id="book-addon-helmet" onchange="recalculateBookingTotal()" class="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 text-xs">
+            <option value="">-- ไม่รับหมวกกันน็อคเพิ่ม --</option>
+          </select>
+          <div id="addon-qty-wrap" class="hidden flex items-center justify-between pt-1">
+            <span class="text-xs text-slate-600">จำนวนหมวกกันน็อค (ใบ):</span>
+            <input type="number" id="book-addon-qty" min="1" max="5" value="1" onchange="recalculateBookingTotal()"
+              class="w-20 border border-slate-300 rounded-lg px-2 py-1 text-center text-xs">
+          </div>
+        </div>
+
+        <!-- Standalone Helmet Qty (Only shown when booking standalone helmet) -->
+        <div id="standalone-qty-section" class="hidden bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-700">จำนวนหมวกกันน็อคที่ต้องการเช่า (ใบ):</span>
+          <input type="number" id="book-standalone-qty" min="1" max="10" value="1" onchange="recalculateBookingTotal()"
+            class="w-24 border border-slate-300 bg-white rounded-lg px-2.5 py-1.5 text-center font-bold">
+        </div>
+
+        <!-- Rental Days & Start Date -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">วันที่เริ่มรับ *</label>
+            <input type="date" id="book-start-date" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">จำนวนวันที่เช่า (วัน) *</label>
+            <input type="number" id="book-days" min="1" max="30" value="1" required onchange="recalculateBookingTotal()"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+          </div>
+        </div>
+
+        <!-- Customer Info -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อ-นามสกุล ผู้เช่า *</label>
+            <input type="text" id="book-cust-name" required placeholder="เช่น นายสมชาย ใจดี" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">เบอร์โทรศัพท์ติดต่อ *</label>
+            <input type="tel" id="book-cust-phone" required placeholder="08X-XXX-XXXX" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">
+            เลขบัตรประชาชน / ใบขับขี่ * <span class="text-[11px] text-rose-500">(ทดสอบ Blacklist พิมพ์ 99999999)</span>
+          </label>
+          <input type="text" id="book-cust-idcard" required placeholder="กรอกเลขบัตร 8-13 หลัก" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        </div>
+
+        <!-- Total Calculation -->
+        <div class="bg-slate-900 text-white p-4 rounded-xl flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-300">ยอดชำระรวมทั้งหมด</p>
+            <p id="book-formula-text" class="text-[11px] text-slate-400">คำนวณตามจำนวนวันจริง</p>
+          </div>
+          <p id="book-total-price" class="text-2xl font-bold text-emerald-400">฿0</p>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-booking')" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-medium text-xs hover:bg-slate-50">
+            ยกเลิก
+          </button>
+          <button type="submit" class="flex-2 w-2/3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm">
+            ยืนยันส่งคำขอไปยังเจ้าของร้าน
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Track Booking Status Modal (Customer) -->
+  <div id="modal-track" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-bold text-slate-900">ติดตามสถานะคำขอจองล่าสุด</h3>
+        <button onclick="closeModal('modal-track')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+      </div>
+      <div id="customer-track-list" class="space-y-3 max-h-80 overflow-y-auto">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium"></div>
+
+  <script>
+    // ==================== SECURITY & CRYPTO HELPERS ====================
+    async function sha256Hex(message) {
+      const msgBuffer = new TextEncoder().encode(message);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function isStrongPassword(pw) {
+      return pw.length >= 8 && /[A-Za-z]/.test(pw) && /[0-9]/.test(pw);
+    }
+
+    function generateRecoveryKey() {
+      const part1 = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const part2 = Math.random().toString(36).substring(2, 6).toUpperCase();
+      return `ME-${part1}-${part2}`;
+    }
+
+    function togglePasswordVisibility(inputId, btn) {
+      const inp = document.getElementById(inputId);
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = 'ซ่อน';
+      } else {
+        inp.type = 'password';
+        btn.textContent = 'แสดง';
+      }
+    }
+
+    // ==================== INITIAL DATA & STATE ====================
+    const DEFAULT_VEHICLES = [
+      {
+        id: 'V01',
+        name: 'Honda Click 125i',
+        plate: '1กฆ 4521 เชียงใหม่',
+        type: 'ออโตเมติก (AT)',
+        price: 250,
+        fuel: 85,
+        mileage: 4250,
+        lastServiceMileage: 3000,
+        status: 'available',
+        rentCount: 18,
+        revenue: 4500,
+        specs: 'เครื่องยนต์ 125cc eSP หัวฉีด PGM-FI ประหยัดน้ำมัน 55 กม./ลิตร กล่องเก็บของใต้เบาะใหญ่',
+        image: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80'
+      },
+      {
+        id: 'V02',
+        name: 'Yamaha Grand Filano Hybrid',
+        plate: '2กง 8890 เชียงใหม่',
+        type: 'ออโตเมติก (AT)',
+        price: 300,
+        fuel: 90,
+        mileage: 2100,
+        lastServiceMileage: 0,
+        status: 'available',
+        rentCount: 24,
+        revenue: 7200,
+        specs: 'เครื่องยนต์ Blue Core Hybrid 125cc มีช่องชาร์จไฟสำรอง หน้าปัดดิจิทัล ขับขี่นุ่มนวล',
+        image: 'https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?auto=format&fit=crop&w=800&q=80'
+      },
+      {
+        id: 'V03',
+        name: 'Honda Wave 110i',
+        plate: '1กฉ 1102 เชียงใหม่',
+        type: 'เกียร์ธรรมดา (MT)',
+        price: 200,
+        fuel: 70,
+        mileage: 6150,
+        lastServiceMileage: 3000,
+        status: 'available',
+        rentCount: 9,
+        revenue: 1800,
+        specs: 'เครื่องยนต์ 110cc เกียร์วน 4 ระดับ ทนทาน ขึ้นดอยสุเทพสบาย ประหยัดน้ำมันสูงสุด',
+        image: 'https://images.unsplash.com/photo-1609630875171-b1321377ee65?auto=format&fit=crop&w=800&q=80'
+      },
+      {
+        id: 'V04',
+        name: 'Yamaha NMAX 155 ABS',
+        plate: '2กจ 5544 เชียงใหม่',
+        type: 'ออโตเมติก (AT)',
+        price: 450,
+        fuel: 95,
+        mileage: 1850,
+        lastServiceMileage: 0,
+        status: 'available',
+        rentCount: 5,
+        revenue: 2250,
+        specs: 'เครื่องยนต์ 155cc VVA ดิสก์เบรกหน้า-หลังพร้อม ABS เหมาะสำหรับเดินทางไกลและขึ้นเขา',
+        image: 'https://images.unsplash.com/photo-1591637333184-19aa84b3e01f?auto=format&fit=crop&w=800&q=80'
+      }
+    ];
+
+    const DEFAULT_HELMETS = [
+      {
+        id: 'H01',
+        name: 'หมวกกันน็อคครึ่งใบ Index (ชิลด์ใส)',
+        size: 'S',
+        price: 30,
+        stock: 4,
+        desc: 'น้ำหนักเบา ระบายอากาศดี เหมาะสำหรับผู้ศีรษะเล็ก (55-56 cm)',
+        image: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?auto=format&fit=crop&w=600&q=80'
+      },
+      {
+        id: 'H02',
+        name: 'หมวกกันน็อคครึ่งใบ Space Crown',
+        size: 'M',
+        price: 30,
+        stock: 6,
+        desc: 'ขนาดมาตรฐานสวมใส่สบาย มาตรฐาน มอก. (57-58 cm)',
+        image: 'https://images.unsplash.com/photo-1584464491033-06628f3a6b7b?auto=format&fit=crop&w=600&q=80'
+      },
+      {
+        id: 'H03',
+        name: 'หมวกกันน็อคเต็มใบ Real Hornet',
+        size: 'L',
+        price: 50,
+        stock: 5,
+        desc: 'เต็มใบหุ้มคาง ปลอดภัยสูง กันลมและฝุ่นได้ดีเยี่ยม (59-60 cm)',
+        image: 'https://images.unsplash.com/photo-1615172282427-9a57ef2d142e?auto=format&fit=crop&w=600&q=80'
+      },
+      {
+        id: 'H04',
+        name: 'หมวกกันน็อคเต็มใบ Bilmola Touring',
+        size: 'XL',
+        price: 50,
+        stock: 3,
+        desc: 'ทรงสปอร์ตทัวร์ริ่ง นวมนุ่มกระชับศีรษะขนาดใหญ่ (61-62 cm)',
+        image: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=600&q=80'
+      }
+    ];
+
+    const DEFAULT_CUSTOMERS = [
+      { idCard: '1509901234567', name: 'นายกิตติพงศ์ รักเรียน', phone: '089-111-2233', rentals: 3, blacklisted: false, note: 'คืนรถตรงเวลา สภาพเรียบร้อย' },
+      { idCard: '99999999', name: 'นายทดสอบ แบล็กลิสต์', phone: '080-000-0000', rentals: 1, blacklisted: true, note: 'คืนรถล่าช้าเกินกำหนดและไม่แจ้งล่วงหน้า' }
+    ];
+
+    let state = {
+      vehicles: JSON.parse(localStorage.getItem('me_vehicles')) || DEFAULT_VEHICLES,
+      helmets: JSON.parse(localStorage.getItem('me_helmets')) || DEFAULT_HELMETS,
+      bookings: JSON.parse(localStorage.getItem('me_bookings')) || [],
+      customers: JSON.parse(localStorage.getItem('me_customers')) || DEFAULT_CUSTOMERS,
+      // Single-owner account object: { shopName, username, passwordHash, salt, recoveryKey }
+      ownerAccount: JSON.parse(localStorage.getItem('me_single_owner_account')) || null,
+      ownerUnlocked: sessionStorage.getItem('me_owner_session') === 'active',
+      failedAttempts: parseInt(localStorage.getItem('me_failed_attempts')) || 0,
+      lockoutUntil: parseInt(localStorage.getItem('me_lockout_until')) || 0,
+      selectedHelmetSize: 'ALL',
+      gsheetUrl: localStorage.getItem('me_gsheet_url') || '',
+      gsheetAutoSync: localStorage.getItem('me_gsheet_autosync') === 'true'
+    };
+
+    let comparisonChart = null;
+
+    function saveState() {
+      localStorage.setItem('me_vehicles', JSON.stringify(state.vehicles));
+      localStorage.setItem('me_helmets', JSON.stringify(state.helmets));
+      localStorage.setItem('me_bookings', JSON.stringify(state.bookings));
+      localStorage.setItem('me_customers', JSON.stringify(state.customers));
+      if (state.ownerAccount) {
+        localStorage.setItem('me_single_owner_account', JSON.stringify(state.ownerAccount));
+      }
+      localStorage.setItem('me_failed_attempts', state.failedAttempts);
+      localStorage.setItem('me_lockout_until', state.lockoutUntil);
+      localStorage.setItem('me_gsheet_url', state.gsheetUrl);
+      localStorage.setItem('me_gsheet_autosync', state.gsheetAutoSync);
+      renderAll();
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all ${
+        isError ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'
+      }`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3500);
+    }
+
+    function isMaintenanceOverdue(v) {
+      return (v.mileage - v.lastServiceMileage) >= 3000;
+    }
+
+    // ==================== SINGLE-OWNER AUTHENTICATION FLOW ====================
+    function updateAuthBadgeUI() {
+      const badge = document.getElementById('owner-lock-badge');
+      if (state.ownerAccount && state.ownerAccount.shopName) {
+        document.getElementById('shop-brand-title').textContent = state.ownerAccount.shopName;
+      }
+
+      if (!state.ownerAccount) {
+        badge.textContent = 'ตั้งค่าบัญชีร้าน';
+        badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold';
+      } else if (state.ownerUnlocked) {
+        badge.textContent = 'เข้าสู่ระบบแล้ว';
+        badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold';
+      } else {
+        badge.textContent = 'ล็อกรหัสผ่าน';
+        badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700';
+      }
+    }
+
+    function requestOwnerPortal() {
+      // 1. If no owner account exists yet -> force one-time Single-Owner creation
+      if (!state.ownerAccount) {
+        document.getElementById('modal-owner-setup').classList.remove('hidden');
+        return;
+      }
+      // 2. If already authenticated in current session -> open owner dashboard
+      if (state.ownerUnlocked) {
+        switchPortal('owner');
+        return;
+      }
+      // 3. Otherwise -> open secure login modal
+      toggleRecoveryView(false);
+      document.getElementById('login-username').value = '';
+      document.getElementById('login-password').value = '';
+      checkLoginLockout();
+      document.getElementById('modal-owner-login').classList.remove('hidden');
+    }
+
+    async function createSingleOwnerAccount(e) {
+      e.preventDefault();
+      if (state.ownerAccount) {
+        showToast('ระบบมีบัญชีเจ้าของร้านอยู่แล้ว ไม่สามารถสร้างซ้ำได้', true);
+        return;
+      }
+      const shopName = document.getElementById('setup-shop-name').value.trim();
+      const username = document.getElementById('setup-username').value.trim();
+      const password = document.getElementById('setup-password').value;
+      const confirmPw = document.getElementById('setup-confirm').value;
+
+      if (!isStrongPassword(password)) {
+        showToast('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร และมีทั้งตัวอักษรกับตัวเลข', true);
+        return;
+      }
+      if (password !== confirmPw) {
+        showToast('รหัสผ่านทั้งสองช่องไม่ตรงกัน', true);
+        return;
+      }
+
+      const salt = crypto.randomUUID();
+      const passwordHash = await sha256Hex(salt + ':' + password);
+      const recoveryKey = generateRecoveryKey();
+
+      state.ownerAccount = {
+        shopName,
+        username,
+        passwordHash,
+        salt,
+        recoveryKey
+      };
+      state.ownerUnlocked = true;
+      sessionStorage.setItem('me_owner_session', 'active');
+      saveState();
+      closeModal('modal-owner-setup');
+      switchPortal('owner');
+      showToast(`สร้างบัญชีเจ้าของร้านสำเร็จ! กรุณาจด Recovery Key: ${recoveryKey}`);
+    }
+
+    function checkLoginLockout() {
+      const now = Date.now();
+      const banner = document.getElementById('login-lockout-banner');
+      const submitBtn = document.getElementById('btn-submit-login');
+      if (state.lockoutUntil > now) {
+        const secLeft = Math.ceil((state.lockoutUntil - now) / 1000);
+        banner.textContent = `ใส่รหัสผิดครบ 3 ครั้ง ระบบล็อกชั่วคราว กรุณารออีก ${secLeft} วินาที`;
+        banner.classList.remove('hidden');
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        return true;
+      } else {
+        banner.classList.add('hidden');
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        return false;
+      }
+    }
+
+    async function verifyOwnerLogin(e) {
+      e.preventDefault();
+      if (!state.ownerAccount) return;
+      if (checkLoginLockout()) return;
+
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+      const inputHash = await sha256Hex(state.ownerAccount.salt + ':' + password);
+
+      if (username === state.ownerAccount.username && inputHash === state.ownerAccount.passwordHash) {
+        state.failedAttempts = 0;
+        state.lockoutUntil = 0;
+        state.ownerUnlocked = true;
+        sessionStorage.setItem('me_owner_session', 'active');
+        saveState();
+        closeModal('modal-owner-login');
+        switchPortal('owner');
+        showToast(`ยินดีต้อนรับคุณ ${state.ownerAccount.username}`);
+      } else {
+        state.failedAttempts += 1;
+        if (state.failedAttempts >= 3) {
+          state.lockoutUntil = Date.now() + 60 * 1000; // Lock 60 seconds
+          state.failedAttempts = 0;
+          saveState();
+          checkLoginLockout();
+          showToast('ใส่รหัสผิดครบ 3 ครั้ง ระบบระงับการล็อกอิน 60 วินาที', true);
+        } else {
+          saveState();
+          showToast(`ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (เหลือโอกาสอีก ${3 - state.failedAttempts} ครั้ง)`, true);
+        }
+      }
+    }
+
+    function toggleRecoveryView(showRecovery) {
+      document.getElementById('form-owner-login').classList.toggle('hidden', showRecovery);
+      document.getElementById('form-owner-recovery').classList.toggle('hidden', !showRecovery);
+    }
+
+    async function resetPasswordWithRecovery(e) {
+      e.preventDefault();
+      if (!state.ownerAccount) return;
+      const recKey = document.getElementById('rec-key-input').value.trim().toUpperCase();
+      const newPass = document.getElementById('rec-new-pass').value;
+
+      if (recKey !== state.ownerAccount.recoveryKey) {
+        showToast('รหัส Recovery Key ไม่ถูกต้อง', true);
+        return;
+      }
+      if (!isStrongPassword(newPass)) {
+        showToast('รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร และผสมตัวเลข', true);
+        return;
+      }
+
+      const newSalt = crypto.randomUUID();
+      state.ownerAccount.salt = newSalt;
+      state.ownerAccount.passwordHash = await sha256Hex(newSalt + ':' + newPass);
+      state.failedAttempts = 0;
+      state.lockoutUntil = 0;
+      saveState();
+
+      toggleRecoveryView(false);
+      document.getElementById('rec-key-input').value = '';
+      document.getElementById('rec-new-pass').value = '';
+      showToast('รีเซ็ตรหัสผ่านสำเร็จ สามารถล็อกอินด้วยรหัสผ่านใหม่ได้ทันที');
+    }
+
+    async function changeOwnerCredentials(e) {
+      e.preventDefault();
+      if (!state.ownerAccount) return;
+
+      const oldPass = document.getElementById('chg-old-pass').value;
+      const newUser = document.getElementById('chg-new-user').value.trim();
+      const newShop = document.getElementById('chg-new-shop').value.trim();
+      const newPass = document.getElementById('chg-new-pass').value;
+      const confirmPass = document.getElementById('chg-confirm-pass').value;
+
+      const oldHash = await sha256Hex(state.ownerAccount.salt + ':' + oldPass);
+      if (oldHash !== state.ownerAccount.passwordHash) {
+        showToast('รหัสผ่านเดิมไม่ถูกต้อง ไม่สามารถเปลี่ยนแปลงได้', true);
+        return;
+      }
+      if (!isStrongPassword(newPass)) {
+        showToast('รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร และมีทั้งตัวอักษรกับตัวเลข', true);
+        return;
+      }
+      if (newPass !== confirmPass) {
+        showToast('รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน', true);
+        return;
+      }
+
+      const newSalt = crypto.randomUUID();
+      state.ownerAccount.username = newUser;
+      state.ownerAccount.shopName = newShop;
+      state.ownerAccount.salt = newSalt;
+      state.ownerAccount.passwordHash = await sha256Hex(newSalt + ':' + newPass);
+      saveState();
+
+      document.getElementById('chg-old-pass').value = '';
+      document.getElementById('chg-new-pass').value = '';
+      document.getElementById('chg-confirm-pass').value = '';
+      showToast('อัปเดตข้อมูลบัญชีและรหัสผ่านเจ้าของร้านเรียบร้อยแล้ว');
+    }
+
+    function lockOwnerPortal() {
+      state.ownerUnlocked = false;
+      sessionStorage.removeItem('me_owner_session');
+      updateAuthBadgeUI();
+      switchPortal('customer');
+      showToast('ออกจากระบบเจ้าของร้านและล็อกหน้าจอเรียบร้อย');
+    }
+
+    // ==================== PORTAL & TAB SWITCHING ====================
+    function switchPortal(portal) {
+      const custSec = document.getElementById('portal-customer');
+      const ownSec = document.getElementById('portal-owner');
+      const btnCust = document.getElementById('btn-mode-customer');
+      const btnOwn = document.getElementById('btn-mode-owner');
+
+      if (portal === 'customer') {
+        custSec.classList.remove('hidden');
+        ownSec.classList.add('hidden');
+        btnCust.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-blue-600 text-white shadow-sm';
+        btnOwn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+      } else {
+        if (!state.ownerUnlocked) {
+          requestOwnerPortal();
+          return;
+        }
+        custSec.classList.add('hidden');
+        ownSec.classList.remove('hidden');
+        btnOwn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-indigo-600 text-white shadow-sm flex items-center gap-1.5';
+        btnCust.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900';
+        renderAnalyticsChart();
+      }
+    }
+
+    function switchCustomerTab(tab) {
+      const vView = document.getElementById('cust-view-vehicles');
+      const hView = document.getElementById('cust-view-helmets');
+      const vBtn = document.getElementById('cust-tab-vehicles');
+      const hBtn = document.getElementById('cust-tab-helmets');
+
+      if (tab === 'vehicles') {
+        vView.classList.remove('hidden');
+        hView.classList.add('hidden');
+        vBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 text-white shadow-sm transition';
+        hBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition';
+      } else {
+        vView.classList.add('hidden');
+        hView.classList.remove('hidden');
+        hBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-teal-600 text-white shadow-sm transition';
+        vBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition';
+      }
+    }
+
+    function switchOwnerTab(tabName) {
+      const tabs = ['requests', 'analytics', 'fleet', 'maintenance', 'crm', 'sheets'];
+      tabs.forEach(t => {
+        document.getElementById(`own-view-${t}`).classList.toggle('hidden', t !== tabName);
+        const btn = document.getElementById(`own-tab-${t}`);
+        btn.className = t === tabName
+          ? 'own-tab px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-sm'
+          : 'own-tab px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50';
+      });
+      if (tabName === 'analytics') renderAnalyticsChart();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // ==================== RENDER CUSTOMER PORTAL ====================
+    function renderCustomerVehicles() {
+      const grid = document.getElementById('customer-vehicle-grid');
+      const activeVehicles = state.vehicles.filter(v => v.status !== 'inactive');
+      const availCount = activeVehicles.filter(v => v.status === 'available' && !isMaintenanceOverdue(v)).length;
+      document.getElementById('count-avail-vehicles').textContent = availCount;
+
+      grid.innerHTML = activeVehicles.map(v => {
+        const overdue = isMaintenanceOverdue(v);
+        const isAvailable = v.status === 'available' && !overdue;
+
+        let statusBadge = '';
+        if (overdue) {
+          statusBadge = '<span class="bg-rose-600 text-white text-xs font-semibold px-2.5 py-1 rounded-full">งดจอง (ถึงรอบซ่อมบำรุง)</span>';
+        } else if (v.status === 'available') {
+          statusBadge = '<span class="bg-emerald-500 text-white text-xs font-semibold px-2.5 py-1 rounded-full">ว่างพร้อมเช่า</span>';
+        } else {
+          statusBadge = '<span class="bg-amber-500 text-white text-xs font-semibold px-2.5 py-1 rounded-full">ติดจอง / ถูกเช่าอยู่</span>';
+        }
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between hover:shadow-md transition">
+            <div>
+              <div class="relative h-48 bg-slate-100">
+                <img src="${v.image}" alt="${v.name}" class="w-full h-full object-cover">
+                <div class="absolute top-3 left-3">${statusBadge}</div>
+                <div class="absolute bottom-3 right-3 bg-slate-900/80 text-white text-xs font-bold px-3 py-1 rounded-lg">
+                  ฿${v.price}/วัน
+                </div>
+              </div>
+              <div class="p-4 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 class="font-bold text-slate-900 text-base">${v.name}</h3>
+                    <p class="text-xs text-slate-500">ทะเบียน: ${v.plate} • ${v.type}</p>
+                  </div>
+                </div>
+                <p class="text-xs text-slate-600 line-clamp-2">${v.specs}</p>
+                <div class="grid grid-cols-2 gap-2 pt-2 text-xs">
+                  <div class="bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                    <span class="text-slate-400">น้ำมัน:</span>
+                    <span class="font-semibold text-slate-800">${v.fuel}%</span>
+                  </div>
+                  <div class="bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                    <span class="text-slate-400">เลขไมล์:</span>
+                    <span class="font-semibold text-slate-800">${v.mileage.toLocaleString()} กม.</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="p-4 pt-0 flex gap-2">
+              <button onclick="openVehicleSpec('${v.id}')" class="px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold">
+                รายละเอียดรถ
+              </button>
+              <button ${isAvailable ? `onclick="openVehicleBooking('${v.id}')"` : 'disabled'}
+                class="flex-1 py-2 rounded-xl text-xs font-semibold transition ${
+                  isAvailable
+                    ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                }">
+                ${isAvailable ? 'จองรถคันนี้' : 'ไม่ว่างในขณะนี้'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterHelmetSize(size) {
+      state.selectedHelmetSize = size;
+      document.querySelectorAll('.size-pill').forEach(btn => {
+        const active = btn.dataset.size === size;
+        btn.className = active
+          ? 'size-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white'
+          : 'size-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200';
+      });
+      renderCustomerHelmets();
+    }
+
+    function renderCustomerHelmets() {
+      const grid = document.getElementById('customer-helmet-grid');
+      const filtered = state.selectedHelmetSize === 'ALL'
+        ? state.helmets
+        : state.helmets.filter(h => h.size === state.selectedHelmetSize);
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">ไม่พบหมวกกันน็อคไซส์ ${state.selectedHelmetSize} ในขณะนี้</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(h => {
+        const inStock = h.stock > 0;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
+            <div>
+              <div class="relative h-40 bg-slate-100">
+                <img src="${h.image}" alt="${h.name}" class="w-full h-full object-cover">
+                <span class="absolute top-2.5 left-2.5 bg-indigo-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg">
+                  ไซส์ ${h.size}
+                </span>
+                <span class="absolute bottom-2.5 right-2.5 bg-slate-900/80 text-white text-xs font-bold px-2.5 py-1 rounded-lg">
+                  ฿${h.price}/วัน
+                </span>
+              </div>
+              <div class="p-4 space-y-1.5">
+                <h4 class="font-bold text-slate-900 text-sm">${h.name}</h4>
+                <p class="text-xs text-slate-500 line-clamp-2">${h.desc}</p>
+                <p class="text-xs font-semibold ${inStock ? 'text-emerald-600' : 'text-rose-600'} pt-1">
+                  ${inStock ? `ว่างพร้อมเช่า ${h.stock} ใบ` : 'สินค้าหมดชั่วคราว'}
+                </p>
+              </div>
+            </div>
+            <div class="p-4 pt-0">
+              <button ${inStock ? `onclick="openHelmetOnlyBooking('${h.id}')"` : 'disabled'}
+                class="w-full py-2 rounded-xl text-xs font-semibold transition ${
+                  inStock
+                    ? 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                }">
+                ${inStock ? 'จองเฉพาะหมวกใบนี้' : 'หมดสต็อก'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openVehicleSpec(vehicleId) {
+      const v = state.vehicles.find(item => item.id === vehicleId);
+      if (!v) return;
+      document.getElementById('spec-img').src = v.image;
+      document.getElementById('spec-name').textContent = v.name;
+      document.getElementById('spec-plate').textContent = `ป้ายทะเบียน: ${v.plate}`;
+      document.getElementById('spec-price').textContent = `฿${v.price}/วัน`;
+      document.getElementById('spec-type').textContent = v.type;
+      document.getElementById('spec-fuel').textContent = `${v.fuel}%`;
+      document.getElementById('spec-mileage').textContent = `${v.mileage.toLocaleString()} กม.`;
+      document.getElementById('spec-desc').textContent = v.specs;
+
+      const isAvailable = v.status === 'available' && !isMaintenanceOverdue(v);
+      const bookBtn = document.getElementById('spec-book-btn');
+      bookBtn.disabled = !isAvailable;
+      bookBtn.className = isAvailable
+        ? 'px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold'
+        : 'px-5 py-2 rounded-xl bg-slate-200 text-slate-400 text-sm font-semibold cursor-not-allowed';
+      bookBtn.onclick = () => {
+        closeModal('modal-vehicle-spec');
+        openVehicleBooking(v.id);
+      };
+
+      document.getElementById('modal-vehicle-spec').classList.remove('hidden');
+    }
+
+    // ==================== BOOKING LOGIC ====================
+    function setDefaultDate() {
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('book-start-date').value = today;
+    }
+
+    function openVehicleBooking(vehicleId) {
+      const v = state.vehicles.find(item => item.id === vehicleId);
+      if (!v) return;
+
+      document.getElementById('book-mode').value = 'vehicle';
+      document.getElementById('book-item-id').value = v.id;
+      document.getElementById('booking-modal-title').textContent = 'จองรถจักรยานยนต์ (เลือกเพิ่มหมวกได้)';
+      document.getElementById('book-selected-label').textContent = `${v.name} (${v.plate})`;
+      document.getElementById('book-base-rate').textContent = `฿${v.price}/วัน`;
+
+      document.getElementById('addon-helmet-section').classList.remove('hidden');
+      document.getElementById('standalone-qty-section').classList.add('hidden');
+
+      const addonSelect = document.getElementById('book-addon-helmet');
+      addonSelect.innerHTML = '<option value="">-- ไม่รับหมวกกันน็อคเพิ่ม --</option>' +
+        state.helmets.filter(h => h.stock > 0).map(h =>
+          `<option value="${h.id}">[ไซส์ ${h.size}] ${h.name} (+฿${h.price}/วัน • เหลือ ${h.stock} ใบ)</option>`
+        ).join('');
+
+      document.getElementById('book-addon-qty').value = 1;
+      document.getElementById('book-days').value = 1;
+      setDefaultDate();
+      recalculateBookingTotal();
+      document.getElementById('modal-booking').classList.remove('hidden');
+    }
+
+    function openHelmetOnlyBooking(helmetId) {
+      const h = state.helmets.find(item => item.id === helmetId);
+      if (!h) return;
+
+      document.getElementById('book-mode').value = 'helmet_only';
+      document.getElementById('book-item-id').value = h.id;
+      document.getElementById('booking-modal-title').textContent = 'จองเฉพาะหมวกกันน็อคแยกเดี่ยว';
+      document.getElementById('book-selected-label').textContent = `[ไซส์ ${h.size}] ${h.name}`;
+      document.getElementById('book-base-rate').textContent = `฿${h.price}/วัน`;
+
+      document.getElementById('addon-helmet-section').classList.add('hidden');
+      document.getElementById('standalone-qty-section').classList.remove('hidden');
+      const qtyInput = document.getElementById('book-standalone-qty');
+      qtyInput.max = h.stock;
+      qtyInput.value = 1;
+
+      document.getElementById('book-days').value = 1;
+      setDefaultDate();
+      recalculateBookingTotal();
+      document.getElementById('modal-booking').classList.remove('hidden');
+    }
+
+    function recalculateBookingTotal() {
+      const mode = document.getElementById('book-mode').value;
+      const itemId = document.getElementById('book-item-id').value;
+      const days = Math.max(1, parseInt(document.getElementById('book-days').value) || 1);
+
+      let total = 0;
+      let formula = '';
+
+      if (mode === 'vehicle') {
+        const v = state.vehicles.find(item => item.id === itemId);
+        const addonId = document.getElementById('book-addon-helmet').value;
+        const addonWrap = document.getElementById('addon-qty-wrap');
+
+        let helmetCost = 0;
+        if (addonId) {
+          addonWrap.classList.remove('hidden');
+          const h = state.helmets.find(item => item.id === addonId);
+          const qtyInput = document.getElementById('book-addon-qty');
+          qtyInput.max = h.stock;
+          const qty = Math.min(h.stock, Math.max(1, parseInt(qtyInput.value) || 1));
+          qtyInput.value = qty;
+          helmetCost = h.price * qty;
+          formula = `(รถ ฿${v.price} + หมวก ฿${h.price}×${qty}) × ${days} วัน`;
+        } else {
+          addonWrap.classList.add('hidden');
+          formula = `ค่ารถ ฿${v.price} × ${days} วัน`;
+        }
+        total = (v.price + helmetCost) * days;
+      } else {
+        const h = state.helmets.find(item => item.id === itemId);
+        const qtyInput = document.getElementById('book-standalone-qty');
+        const qty = Math.min(h.stock, Math.max(1, parseInt(qtyInput.value) || 1));
+        qtyInput.value = qty;
+        total = h.price * qty * days;
+        formula = `หมวก ฿${h.price} × ${qty} ใบ × ${days} วัน`;
+      }
+
+      document.getElementById('book-formula-text').textContent = formula;
+      document.getElementById('book-total-price').textContent = `฿${total.toLocaleString()}`;
+      return total;
+    }
+
+    function submitBooking(e) {
+      e.preventDefault();
+      const mode = document.getElementById('book-mode').value;
+      const itemId = document.getElementById('book-item-id').value;
+      const startDate = document.getElementById('book-start-date').value;
+      const days = Math.max(1, parseInt(document.getElementById('book-days').value) || 1);
+      const customerName = document.getElementById('book-cust-name').value.trim();
+      const phone = document.getElementById('book-cust-phone').value.trim();
+      const idCard = document.getElementById('book-cust-idcard').value.trim();
+
+      const blacklistedUser = state.customers.find(c => c.idCard === idCard && c.blacklisted);
+      if (blacklistedUser) {
+        showToast(`ไม่สามารถจองได้: เลขบัตรนี้ติด Blacklist (${blacklistedUser.note})`, true);
+        return;
+      }
+
+      const totalPrice = recalculateBookingTotal();
+      let itemSummary = '';
+      let vehicleId = null;
+      let helmetId = null;
+      let helmetQty = 0;
+
+      if (mode === 'vehicle') {
+        const v = state.vehicles.find(item => item.id === itemId);
+        if (!v || v.status !== 'available') {
+          showToast('ขออภัย รถคันนี้ถูกจองไปแล้ว', true);
+          return;
+        }
+        v.status = 'rented';
+        vehicleId = v.id;
+        itemSummary = `${v.name} (${v.plate})`;
+
+        const addonId = document.getElementById('book-addon-helmet').value;
+        if (addonId) {
+          const h = state.helmets.find(item => item.id === addonId);
+          const qty = parseInt(document.getElementById('book-addon-qty').value) || 1;
+          h.stock = Math.max(0, h.stock - qty);
+          helmetId = h.id;
+          helmetQty = qty;
+          itemSummary += ` + หมวก ${h.name} (ไซส์ ${h.size}) x${qty}`;
+        }
+      } else {
+        const h = state.helmets.find(item => item.id === itemId);
+        const qty = parseInt(document.getElementById('book-standalone-qty').value) || 1;
+        if (!h || h.stock < qty) {
+          showToast('สต็อกหมวกกันน็อคไม่เพียงพอ', true);
+          return;
+        }
+        h.stock -= qty;
+        helmetId = h.id;
+        helmetQty = qty;
+        itemSummary = `[เช่าเฉพาะหมวก] ${h.name} (ไซส์ ${h.size}) x${qty} ใบ`;
+      }
+
+      let cust = state.customers.find(c => c.idCard === idCard);
+      if (cust) {
+        cust.name = customerName;
+        cust.phone = phone;
+        cust.rentals += 1;
+      } else {
+        state.customers.push({
+          idCard,
+          name: customerName,
+          phone,
+          rentals: 1,
+          blacklisted: false,
+          note: 'ลูกค้าใหม่จากระบบออนไลน์'
+        });
+      }
+
+      const newBooking = {
+        id: 'BK-' + Math.floor(1000 + Math.random() * 9000),
+        createdAt: new Date().toLocaleString('th-TH'),
+        startDate,
+        days,
+        customerName,
+        phone,
+        idCard,
+        mode,
+        vehicleId,
+        helmetId,
+        helmetQty,
+        itemSummary,
+        totalPrice,
+        status: 'pending'
+      };
+
+      state.bookings.unshift(newBooking);
+      saveState();
+      closeModal('modal-booking');
+      showToast(`ส่งคำขอจอง ${newBooking.id} ไปยังเจ้าของร้านเรียบร้อยแล้ว!`);
+
+      if (state.gsheetAutoSync && state.gsheetUrl) {
+        sendSingleBookingToSheet(newBooking);
+      }
+    }
+
+    function openTrackModal() {
+      const list = document.getElementById('customer-track-list');
+      if (state.bookings.length === 0) {
+        list.innerHTML = '<p class="text-sm text-slate-500 text-center py-6">ยังไม่มีรายการคำขอจองในระบบ</p>';
+      } else {
+        list.innerHTML = state.bookings.map(b => {
+          const badgeMap = {
+            pending: '<span class="bg-amber-100 text-amber-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">รอเจ้าของร้านอนุมัติ</span>',
+            approved: '<span class="bg-emerald-100 text-emerald-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">อนุมัติแล้ว (รับรถ/หมวกได้)</span>',
+            rejected: '<span class="bg-rose-100 text-rose-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">ถูกปฏิเสธคำขอ</span>',
+            returned: '<span class="bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">คืนเรียบร้อยแล้ว</span>'
+          };
+          return `
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-slate-900 text-sm">${b.id} • ${b.customerName}</span>
+                ${badgeMap[b.status]}
+              </div>
+              <p class="text-xs text-slate-700">${b.itemSummary}</p>
+              <p class="text-[11px] text-slate-500">เริ่มวันที่ ${b.startDate} (${b.days} วัน) • ยอดรวม ฿${b.totalPrice.toLocaleString()}</p>
+            </div>
+          `;
+        }).join('');
+      }
+      document.getElementById('modal-track').classList.remove('hidden');
+    }
+
+    // ==================== OWNER ACTIONS ====================
+    function approveBooking(bookingId) {
+      const b = state.bookings.find(item => item.id === bookingId);
+      if (!b || b.status !== 'pending') return;
+      b.status = 'approved';
+
+      if (b.vehicleId) {
+        const v = state.vehicles.find(item => item.id === b.vehicleId);
+        if (v) {
+          v.rentCount += 1;
+          v.revenue += b.totalPrice;
+        }
+      }
+      saveState();
+      showToast(`อนุมัติคำขอ ${b.id} เรียบร้อยแล้ว`);
+    }
+
+    function rejectBooking(bookingId) {
+      const b = state.bookings.find(item => item.id === bookingId);
+      if (!b || b.status !== 'pending') return;
+      b.status = 'rejected';
+
+      if (b.vehicleId) {
+        const v = state.vehicles.find(item => item.id === b.vehicleId);
+        if (v) v.status = 'available';
+      }
+      if (b.helmetId && b.helmetQty > 0) {
+        const h = state.helmets.find(item => item.id === b.helmetId);
+        if (h) h.stock += b.helmetQty;
+      }
+      saveState();
+      showToast(`ปฏิเสธคำขอ ${b.id} และคืนสต็อกเรียบร้อย`, true);
+    }
+
+    function completeReturnBooking(bookingId) {
+      const b = state.bookings.find(item => item.id === bookingId);
+      if (!b || b.status !== 'approved') return;
+
+      let addedKm = 0;
+      if (b.vehicleId) {
+        const inputKm = prompt('กรอกระยะทางที่ลูกค้าใช้งานไป (กม.) เพื่ออัปเดตเลขไมล์:', '45');
+        addedKm = Math.max(0, parseInt(inputKm) || 0);
+        const v = state.vehicles.find(item => item.id === b.vehicleId);
+        if (v) {
+          v.status = 'available';
+          v.mileage += addedKm;
+        }
+      }
+      if (b.helmetId && b.helmetQty > 0) {
+        const h = state.helmets.find(item => item.id === b.helmetId);
+        if (h) h.stock += b.helmetQty;
+      }
+
+      b.status = 'returned';
+      saveState();
+      showToast(`รับคืนรายการ ${b.id} เรียบร้อยแล้ว`);
+    }
+
+    function addNewVehicle(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-v-name').value.trim();
+      const plate = document.getElementById('new-v-plate').value.trim();
+      const type = document.getElementById('new-v-type').value;
+      const price = parseInt(document.getElementById('new-v-price').value) || 250;
+      const mileage = parseInt(document.getElementById('new-v-mileage').value) || 0;
+      const specs = document.getElementById('new-v-specs').value.trim() || 'สภาพพร้อมใช้งาน ตรวจเช็กมาตรฐานร้าน';
+      const urlInput = document.getElementById('new-v-img-url').value.trim();
+      const fileInput = document.getElementById('new-v-img-file').files[0];
+
+      const finalizeAdd = (imgSrc) => {
+        state.vehicles.push({
+          id: 'V' + Date.now().toString().slice(-4),
+          name,
+          plate,
+          type,
+          price,
+          fuel: 100,
+          mileage,
+          lastServiceMileage: mileage,
+          status: 'available',
+          rentCount: 0,
+          revenue: 0,
+          specs,
+          image: imgSrc || 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80'
+        });
+        saveState();
+        e.target.reset();
+        showToast(`เพิ่มรถ ${name} เข้าสู่ระบบเรียบร้อย`);
+      };
+
+      if (fileInput) {
+        const reader = new FileReader();
+        reader.onload = (ev) => finalizeAdd(ev.target.result);
+        reader.readAsDataURL(fileInput);
+      } else {
+        finalizeAdd(urlInput);
+      }
+    }
+
+    function addNewHelmet(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-h-name').value.trim();
+      const size = document.getElementById('new-h-size').value;
+      const price = parseInt(document.getElementById('new-h-price').value) || 40;
+      const stock = parseInt(document.getElementById('new-h-stock').value) || 1;
+      const desc = document.getElementById('new-h-desc').value.trim() || 'หมวกกันน็อคสะอาด ผ่านการฆ่าเชื้อพร้อมใช้งาน';
+      const urlInput = document.getElementById('new-h-img-url').value.trim();
+      const fileInput = document.getElementById('new-h-img-file').files[0];
+
+      const finalizeAdd = (imgSrc) => {
+        state.helmets.push({
+          id: 'H' + Date.now().toString().slice(-4),
+          name,
+          size,
+          price,
+          stock,
+          desc,
+          image: imgSrc || 'https://images.unsplash.com/photo-1584464491033-06628f3a6b7b?auto=format&fit=crop&w=600&q=80'
+        });
+        saveState();
+        e.target.reset();
+        showToast(`เพิ่มหมวกกันน็อค ${name} (ไซส์ ${size}) เรียบร้อย`);
+      };
+
+      if (fileInput) {
+        const reader = new FileReader();
+        reader.onload = (ev) => finalizeAdd(ev.target.result);
+        reader.readAsDataURL(fileInput);
+      } else {
+        finalizeAdd(urlInput);
+      }
+    }
+
+    function changeVehicleStatus(id, newStatus) {
+      const v = state.vehicles.find(item => item.id === id);
+      if (!v) return;
+      v.status = newStatus;
+      saveState();
+      showToast(`อัปเดตสถานะ ${v.name} เรียบร้อย`);
+    }
+
+    function deleteVehicle(id) {
+      const v = state.vehicles.find(item => item.id === id);
+      if (!v) return;
+      if (confirm(`ยืนยันการลบรถ "${v.name} (${v.plate})" ออกจากระบบ?`)) {
+        state.vehicles = state.vehicles.filter(item => item.id !== id);
+        saveState();
+        showToast('ลบรถออกจากระบบเรียบร้อยแล้ว');
+      }
+    }
+
+    function deleteAllInactiveVehicles() {
+      const inactiveCount = state.vehicles.filter(v => v.status === 'inactive').length;
+      if (inactiveCount === 0) {
+        showToast('ไม่มีรถที่อยู่ในสถานะ "ไม่ได้ใช้งาน"', true);
+        return;
+      }
+      if (confirm(`ยืนยันลบรถที่ไม่ได้ใช้งานทั้งหมด ${inactiveCount} คัน?`)) {
+        state.vehicles = state.vehicles.filter(v => v.status !== 'inactive');
+        saveState();
+        showToast(`ลบรถที่ไม่ได้ใช้งาน ${inactiveCount} คันเรียบร้อย`);
+      }
+    }
+
+    function adjustHelmetStock(id, delta) {
+      const h = state.helmets.find(item => item.id === id);
+      if (!h) return;
+      h.stock = Math.max(0, h.stock + delta);
+      saveState();
+    }
+
+    function deleteHelmet(id) {
+      if (confirm('ยืนยันการลบรายการหมวกกันน็อคนี้?')) {
+        state.helmets = state.helmets.filter(item => item.id !== id);
+        saveState();
+        showToast('ลบรายการหมวกกันน็อคเรียบร้อย');
+      }
+    }
+
+    function resetMaintenance(vehicleId) {
+      const v = state.vehicles.find(item => item.id === vehicleId);
+      if (!v) return;
+      v.lastServiceMileage = v.mileage;
+      saveState();
+      showToast(`บันทึกการซ่อมบำรุงและรีเซ็ตรอบ ${v.name} เรียบร้อย`);
+    }
+
+    function toggleBlacklist(idCard) {
+      const c = state.customers.find(item => item.idCard === idCard);
+      if (!c) return;
+      c.blacklisted = !c.blacklisted;
+      if (c.blacklisted && !c.note) c.note = 'ถูกระงับสิทธิ์โดยเจ้าของร้าน';
+      saveState();
+      showToast(c.blacklisted ? 'เพิ่มเข้าบัญชี Blacklist แล้ว' : 'ปลดล็อก Blacklist แล้ว');
+    }
+
+    function addBlacklistManual(e) {
+      e.preventDefault();
+      const idCard = document.getElementById('bl-id-input').value.trim();
+      const reason = document.getElementById('bl-reason-input').value.trim();
+      let c = state.customers.find(item => item.idCard === idCard);
+      if (c) {
+        c.blacklisted = true;
+        c.note = reason;
+      } else {
+        state.customers.push({
+          idCard,
+          name: 'บุคคลเฝ้าระวัง (บันทึกโดยร้าน)',
+          phone: '-',
+          rentals: 0,
+          blacklisted: true,
+          note: reason
+        });
+      }
+      saveState();
+      e.target.reset();
+      showToast('เพิ่มเลขบัตรเข้าสู่ระบบ Blacklist เรียบร้อย');
+    }
+
+    // ==================== RENDER OWNER TABLES & ANALYTICS ====================
+    function renderOwnerTables() {
+      if (state.ownerAccount) {
+        document.getElementById('owner-display-info').textContent = `ผู้ดูแลระบบ: ${state.ownerAccount.username} (${state.ownerAccount.shopName})`;
+        document.getElementById('owner-dashboard-heading').textContent = `แผงควบคุมเจ้าของร้าน — ${state.ownerAccount.shopName}`;
+        document.getElementById('sec-info-shop').textContent = state.ownerAccount.shopName;
+        document.getElementById('sec-info-user').textContent = state.ownerAccount.username;
+        document.getElementById('sec-info-recovery').textContent = state.ownerAccount.recoveryKey;
+        document.getElementById('chg-new-user').value = state.ownerAccount.username;
+        document.getElementById('chg-new-shop').value = state.ownerAccount.shopName;
+      }
+
+      const pendingCount = state.bookings.filter(b => b.status === 'pending').length;
+      const availVehicles = state.vehicles.filter(v => v.status === 'available' && !isMaintenanceOverdue(v)).length;
+      const totalHelmets = state.helmets.reduce((sum, h) => sum + h.stock, 0);
+      const totalRevenue = state.vehicles.reduce((sum, v) => sum + v.revenue, 0);
+
+      document.getElementById('kpi-pending').textContent = pendingCount;
+      document.getElementById('kpi-vehicles').textContent = `${availVehicles} / ${state.vehicles.length}`;
+      document.getElementById('kpi-helmets').textContent = `${totalHelmets} ใบ`;
+      document.getElementById('kpi-revenue').textContent = `฿${totalRevenue.toLocaleString()}`;
+
+      const badge = document.getElementById('pending-badge');
+      badge.textContent = pendingCount;
+      badge.classList.toggle('hidden', pendingCount === 0);
+
+      // 1. Bookings Table
+      const bTable = document.getElementById('owner-bookings-table');
+      if (state.bookings.length === 0) {
+        bTable.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">ยังไม่มีคำขอจองเข้ามาในระบบ</td></tr>';
+      } else {
+        bTable.innerHTML = state.bookings.map(b => {
+          let statusHtml = '';
+          let actionHtml = '';
+          if (b.status === 'pending') {
+            statusHtml = '<span class="bg-amber-100 text-amber-800 text-xs font-semibold px-2.5 py-1 rounded-full">รออนุมัติ</span>';
+            actionHtml = `
+              <div class="flex justify-end gap-1.5">
+                <button onclick="approveBooking('${b.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">อนุมัติคำขอ</button>
+                <button onclick="rejectBooking('${b.id}')" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-lg text-xs font-semibold">ปฏิเสธ</button>
+              </div>
+            `;
+          } else if (b.status === 'approved') {
+            statusHtml = '<span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-1 rounded-full">กำลังเช่าอยู่</span>';
+            actionHtml = `
+              <button onclick="completeReturnBooking('${b.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">รับคืนรถ / หมวก</button>
+            `;
+          } else if (b.status === 'rejected') {
+            statusHtml = '<span class="bg-rose-100 text-rose-700 text-xs font-semibold px-2.5 py-1 rounded-full">ปฏิเสธแล้ว</span>';
+            actionHtml = '<span class="text-xs text-slate-400">คืนสต็อกแล้ว</span>';
+          } else {
+            statusHtml = '<span class="bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded-full">คืนเรียบร้อย</span>';
+            actionHtml = '<span class="text-xs text-slate-400">เสร็จสิ้น</span>';
+          }
+
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3">
+                <p class="font-bold text-slate-900">${b.id}</p>
+                <p class="text-[11px] text-slate-400">${b.createdAt}</p>
+              </td>
+              <td class="px-4 py-3">
+                <p class="font-semibold text-slate-800">${b.customerName}</p>
+                <p class="text-xs text-slate-500">โทร: ${b.phone} | บัตร: ${b.idCard}</p>
+              </td>
+              <td class="px-4 py-3">
+                <p class="font-medium text-slate-800">${b.itemSummary}</p>
+                <p class="text-xs text-slate-500">เริ่ม ${b.startDate} (${b.days} วัน)</p>
+              </td>
+              <td class="px-4 py-3 font-bold text-slate-900">฿${b.totalPrice.toLocaleString()}</td>
+              <td class="px-4 py-3">${statusHtml}</td>
+              <td class="px-4 py-3 text-right">${actionHtml}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // 2. Fleet Table
+      document.getElementById('owner-vehicles-table').innerHTML = state.vehicles.map(v => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 flex items-center gap-3">
+            <img src="${v.image}" class="w-12 h-10 rounded-lg object-cover bg-slate-100">
+            <div>
+              <p class="font-bold text-slate-900">${v.name}</p>
+              <p class="text-xs text-slate-500">${v.plate} • ${v.type}</p>
+            </div>
+          </td>
+          <td class="px-4 py-3 font-semibold">฿${v.price}</td>
+          <td class="px-4 py-3 text-xs text-slate-600">${v.mileage.toLocaleString()} กม. • น้ำมัน ${v.fuel}%</td>
+          <td class="px-4 py-3">
+            <select onchange="changeVehicleStatus('${v.id}', this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-medium">
+              <option value="available" ${v.status === 'available' ? 'selected' : ''}>ว่างพร้อมเช่า</option>
+              <option value="rented" ${v.status === 'rented' ? 'selected' : ''}>กำลังถูกเช่า</option>
+              <option value="inactive" ${v.status === 'inactive' ? 'selected' : ''}>ไม่ได้ใช้งาน (ปิดรับจอง)</option>
+            </select>
+          </td>
+          <td class="px-4 py-3 text-right">
+            <button onclick="deleteVehicle('${v.id}')" class="text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg text-xs font-semibold">
+              ลบรถ
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      // 3. Helmets Table
+      document.getElementById('owner-helmets-table').innerHTML = state.helmets.map(h => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 flex items-center gap-3">
+            <img src="${h.image}" class="w-10 h-10 rounded-lg object-cover bg-slate-100">
+            <div>
+              <p class="font-bold text-slate-900">${h.name}</p>
+              <p class="text-xs text-slate-500">${h.desc}</p>
+            </div>
+          </td>
+          <td class="px-4 py-3"><span class="bg-indigo-50 text-indigo-700 font-bold px-2.5 py-0.5 rounded text-xs">${h.size}</span></td>
+          <td class="px-4 py-3 font-semibold">฿${h.price}</td>
+          <td class="px-4 py-3 text-center">
+            <div class="inline-flex items-center gap-2 bg-slate-100 px-2 py-1 rounded-lg">
+              <button onclick="adjustHelmetStock('${h.id}', -1)" class="w-6 h-6 bg-white rounded shadow-2xs font-bold">-</button>
+              <span class="font-bold text-slate-900 w-6 text-center">${h.stock}</span>
+              <button onclick="adjustHelmetStock('${h.id}', 1)" class="w-6 h-6 bg-white rounded shadow-2xs font-bold">+</button>
+            </div>
+          </td>
+          <td class="px-4 py-3 text-right">
+            <button onclick="deleteHelmet('${h.id}')" class="text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg text-xs font-semibold">
+              ลบออก
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      // 4. Maintenance Cards
+      document.getElementById('maintenance-cards-grid').innerHTML = state.vehicles.map(v => {
+        const sinceService = v.mileage - v.lastServiceMileage;
+        const pct = Math.min(100, Math.round((sinceService / 3000) * 100));
+        const overdue = sinceService >= 3000;
+        return `
+          <div class="p-4 rounded-2xl border ${overdue ? 'border-rose-300 bg-rose-50/50' : 'border-slate-200 bg-slate-50'} space-y-3">
+            <div class="flex items-start justify-between">
+              <div>
+                <h4 class="font-bold text-slate-900 text-sm">${v.name}</h4>
+                <p class="text-xs text-slate-500">${v.plate}</p>
+              </div>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full ${overdue ? 'bg-rose-600 text-white' : 'bg-emerald-100 text-emerald-700'}">
+                ${overdue ? 'เกินรอบซ่อมบำรุง!' : 'สภาพปกติ'}
+              </span>
+            </div>
+            <div class="text-xs space-y-1">
+              <div class="flex justify-between">
+                <span class="text-slate-500">ระยะใช้งานตั้งแต่เช็กรอบล่าสุด:</span>
+                <span class="font-bold ${overdue ? 'text-rose-600' : 'text-slate-800'}">${sinceService.toLocaleString()} / 3,000 กม.</span>
+              </div>
+              <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                <div class="h-full ${overdue ? 'bg-rose-600' : 'bg-blue-600'}" style="width: ${pct}%"></div>
+              </div>
+            </div>
+            <button onclick="resetMaintenance('${v.id}')" class="w-full py-2 rounded-xl text-xs font-semibold ${
+              overdue ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-white border border-slate-300 hover:bg-slate-100 text-slate-700'
+            }">
+              บันทึกเปลี่ยนถ่ายน้ำมันเครื่อง / รีเซ็ตรอบ
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      // 5. CRM Customers
+      document.getElementById('crm-customers-table').innerHTML = state.customers.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-semibold text-slate-900">${c.name}</td>
+          <td class="px-4 py-3 text-xs text-slate-600">${c.idCard} • โทร: ${c.phone}</td>
+          <td class="px-4 py-3 font-bold">${c.rentals} ครั้ง</td>
+          <td class="px-4 py-3">
+            ${c.blacklisted
+              ? `<span class="bg-rose-100 text-rose-700 text-xs font-bold px-2.5 py-0.5 rounded-full">Blacklist: ${c.note}</span>`
+              : `<span class="bg-emerald-100 text-emerald-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">ปกติ (${c.note})</span>`}
+          </td>
+          <td class="px-4 py-3 text-right">
+            <button onclick="toggleBlacklist('${c.idCard}')" class="text-xs font-semibold px-3 py-1 rounded-lg border ${
+              c.blacklisted ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50' : 'border-rose-300 text-rose-700 hover:bg-rose-50'
+            }">
+              ${c.blacklisted ? 'ปลด Blacklist' : 'ติด Blacklist'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      // 6. Analytics Ranking Table
+      const sorted = [...state.vehicles].sort((a, b) => b.rentCount - a.rentCount);
+      const totalRents = sorted.reduce((sum, v) => sum + v.rentCount, 0) || 1;
+
+      if (sorted.length > 0) {
+        const top = sorted[0];
+        const least = sorted[sorted.length - 1];
+        document.getElementById('top-rented-name').textContent = `${top.name} (${top.plate})`;
+        document.getElementById('top-rented-stat').textContent = `ถูกเช่าไปแล้ว ${top.rentCount} ครั้ง • สร้างรายได้ ฿${top.revenue.toLocaleString()}`;
+        document.getElementById('least-rented-name').textContent = `${least.name} (${least.plate})`;
+        document.getElementById('least-rented-stat').textContent = `ถูกเช่าไปเพียง ${least.rentCount} ครั้ง • รายได้สะสม ฿${least.revenue.toLocaleString()}`;
+      }
+
+      document.getElementById('analytics-ranking-table').innerHTML = sorted.map((v, idx) => {
+        const share = Math.round((v.rentCount / totalRents) * 100);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 font-bold text-slate-700">#${idx + 1}</td>
+            <td class="px-4 py-3">
+              <p class="font-semibold text-slate-900">${v.name}</p>
+              <p class="text-xs text-slate-500">${v.plate}</p>
+            </td>
+            <td class="px-4 py-3 text-center font-bold text-indigo-600">${v.rentCount} ครั้ง</td>
+            <td class="px-4 py-3 text-right text-xs text-slate-600">${share}%</td>
+            <td class="px-4 py-3 text-right font-semibold text-emerald-600">฿${v.revenue.toLocaleString()}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAnalyticsChart() {
+      const ctx = document.getElementById('rentalComparisonChart');
+      if (!ctx) return;
+
+      const sorted = [...state.vehicles].sort((a, b) => b.rentCount - a.rentCount);
+      const labels = sorted.map(v => `${v.name} (${v.plate.split(' ')[0]})`);
+      const counts = sorted.map(v => v.rentCount);
+
+      if (comparisonChart) comparisonChart.destroy();
+      comparisonChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'จำนวนครั้งที่ถูกเช่า (ครั้ง)',
+            data: counts,
+            backgroundColor: sorted.map((_, i) => i === 0 ? '#10b981' : i === sorted.length - 1 ? '#f59e0b' : '#4f46e5'),
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 2 } } }
+        }
+      });
+    }
+
+    // ==================== GOOGLE SHEETS & CSV EXPORT ====================
+    function loadSheetConfigUI() {
+      document.getElementById('gsheet-url-input').value = state.gsheetUrl;
+      document.getElementById('gsheet-autosync-toggle').checked = state.gsheetAutoSync;
+    }
+
+    function saveSheetConfig() {
+      state.gsheetUrl = document.getElementById('gsheet-url-input').value.trim();
+      state.gsheetAutoSync = document.getElementById('gsheet-autosync-toggle').checked;
+      saveState();
+      document.getElementById('gsheet-status-log').textContent = state.gsheetUrl
+        ? `สถานะ: บันทึก Web App URL เรียบร้อย (Auto-Sync: ${state.gsheetAutoSync ? 'เปิด' : 'ปิด'})`
+        : 'สถานะ: ยังไม่ได้ระบุ Web App URL (สามารถดาวน์โหลด CSV เพื่อนำเข้า Google Sheets ได้ทันที)';
+      showToast('บันทึกการตั้งค่า Google Sheets เรียบร้อย');
+    }
+
+    async function sendSingleBookingToSheet(booking) {
+      if (!state.gsheetUrl) return;
+      try {
+        await fetch(state.gsheetUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(booking)
+        });
+        document.getElementById('gsheet-status-log').textContent = `สถานะ: ส่งข้อมูล ${booking.id} ไปยัง Google Sheets สำเร็จ (${new Date().toLocaleTimeString('th-TH')})`;
+      } catch (err) {
+        document.getElementById('gsheet-status-log').textContent = `สถานะ: เกิดข้อผิดพลาดในการเชื่อมต่อ Google Sheets`;
+      }
+    }
+
+    async function syncAllToGoogleSheets() {
+      saveSheetConfig();
+      if (!state.gsheetUrl) {
+        showToast('กรุณาวาง Google Apps Script Web App URL ก่อนกดส่งข้อมูล', true);
+        return;
+      }
+      const samplePayload = state.bookings[0] || {
+        id: 'TEST-001',
+        createdAt: new Date().toLocaleString('th-TH'),
+        customerName: 'ทดสอบระบบเชื่อมต่อ',
+        phone: '080-000-0000',
+        idCard: '1111111111111',
+        itemSummary: 'ทดสอบส่งข้อมูลจากเว็บแอป',
+        days: 1,
+        totalPrice: 250,
+        status: 'test'
+      };
+      await sendSingleBookingToSheet(samplePayload);
+      showToast('ส่งข้อมูลทดสอบไปยัง Google Sheets เรียบร้อยแล้ว!');
+    }
+
+    function exportBookingsCSV() {
+      const headers = ['รหัสการจอง', 'วันเวลาที่จอง', 'ชื่อลูกค้า', 'เบอร์โทร', 'เลขบัตร', 'รายการเช่า', 'วันที่เริ่ม', 'จำนวนวัน', 'ยอดรวม(บาท)', 'สถานะ'];
+      const rows = state.bookings.map(b => [
+        b.id, b.createdAt, b.customerName, b.phone, b.idCard, b.itemSummary, b.startDate, b.days, b.totalPrice, b.status
+      ]);
+      const csvContent = '\uFEFF' + [headers, ...rows]
+        .map(r => r.map(field => `"${String(field).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rental-bookings-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('ดาวน์โหลดไฟล์ CSV สำหรับเปิดใน Google Sheets เรียบร้อย');
+    }
+
+    function copyAppsScriptCode() {
+      const code = document.getElementById('apps-script-snippet').textContent;
+      navigator.clipboard.writeText(code);
+      showToast('คัดลอกโค้ด Google Apps Script เรียบร้อยแล้ว');
+    }
+
+    function renderAll() {
+      updateAuthBadgeUI();
+      renderCustomerVehicles();
+      renderCustomerHelmets();
+      renderOwnerTables();
+      loadSheetConfigUI();
+    }
+
+    // Boot
+    renderAll();
+  </script>
+</body>
+</html>
