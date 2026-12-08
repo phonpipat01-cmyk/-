@@ -1003,19 +1003,23 @@
       bookings: JSON.parse(localStorage.getItem('me_bookings')) || [],
       customers: JSON.parse(localStorage.getItem('me_customers')) || DEFAULT_CUSTOMERS,
       // ตั้งค่าเริ่มต้นของร้าน (Pre-configured Single-Shop Owner)
-      ownerAccount: JSON.parse(localStorage.getItem('me_single_owner_account')) || {
-        shopName: 'nnn',
-        username: 'pppp',
-        passwordHash: '', // จะถูกสร้างอัตโนมัติจากรหัสผ่านเริ่มต้นด้านล่างหากยังไม่มี
-        salt: 'me-shop-salt-2026',
-        recoveryKey: 'ME-9NF0-J3HH'
-      },
+      ownerAccount: (() => {
+        const saved = JSON.parse(localStorage.getItem('me_single_owner_account'));
+        if (saved && saved.username && saved.passwordHash) return saved;
+        return {
+          shopName: 'nnn',
+          username: 'pppp',
+          passwordHash: '',
+          salt: 'me-shop-salt-2026',
+          recoveryKey: 'ME-9NF0-J3HH'
+        };
+      })(),
       ownerUnlocked: sessionStorage.getItem('me_owner_session') === 'active',
       failedAttempts: parseInt(localStorage.getItem('me_failed_attempts')) || 0,
       lockoutUntil: parseInt(localStorage.getItem('me_lockout_until')) || 0,
       selectedHelmetSize: 'ALL',
       // วางลิงก์ Google Apps Script Web App URL แบบเต็มของคุณในช่องด้านล่างนี้
-      gsheetUrl: localStorage.getItem('me_gsheet_url') || 'https://script.google.com/macros/s/AKfycbzwztdIdS0rtUZZuN7DOSDCPGndufmYZLXMrFSnz.../exec',
+      gsheetUrl: localStorage.getItem('me_gsheet_url') || 'https://script.google.com/macros/s/AKfycbxHJ_x1H8MYP_33dGCrOhMQU1VVFzHWgoKOB5k9vPoW-AMwx0YfQsSu5oiyEGBoyuMr/exec',
       gsheetAutoSync: localStorage.getItem('me_gsheet_autosync') !== null ? localStorage.getItem('me_gsheet_autosync') === 'true' : true
     };
 
@@ -1070,10 +1074,15 @@
     }
 
     function requestOwnerPortal() {
-      // 1. If no owner account exists yet -> force one-time Single-Owner creation
+      // 1. If no owner account exists yet -> restore default shop or force one-time creation
       if (!state.ownerAccount) {
-        document.getElementById('modal-owner-setup').classList.remove('hidden');
-        return;
+        state.ownerAccount = {
+          shopName: 'nnn',
+          username: 'pppp',
+          passwordHash: '',
+          salt: 'me-shop-salt-2026',
+          recoveryKey: 'ME-9NF0-J3HH'
+        };
       }
       // 2. If already authenticated in current session -> open owner dashboard
       if (state.ownerUnlocked) {
@@ -2241,10 +2250,17 @@
 
     // Boot & Initialize default owner password if pre-configured
     (async function initBoot() {
-      if (state.ownerAccount && !state.ownerAccount.passwordHash) {
-        // ตั้งรหัสผ่านเริ่มต้นเป็น Admin1234 (เจ้าของร้านสามารถเปลี่ยนได้ในแท็บ 6)
-        state.ownerAccount.passwordHash = await sha256Hex(state.ownerAccount.salt + ':Admin1234');
+      if (state.ownerAccount) {
+        if (!state.ownerAccount.passwordHash) {
+          // ตั้งรหัสผ่านเริ่มต้นเป็น Admin1234 (เจ้าของร้านสามารถเปลี่ยนได้ในแท็บ 6)
+          state.ownerAccount.passwordHash = await sha256Hex(state.ownerAccount.salt + ':Admin1234');
+        }
         localStorage.setItem('me_single_owner_account', JSON.stringify(state.ownerAccount));
+      }
+      // ซ่อนหน้าต่างสร้างบัญชีใหม่เสมอเมื่อมีข้อมูลร้านเริ่มต้นอยู่แล้ว
+      const setupModal = document.getElementById('modal-owner-setup');
+      if (setupModal && state.ownerAccount) {
+        setupModal.classList.add('hidden');
       }
       renderAll();
     })();
